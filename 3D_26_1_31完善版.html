@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>美丽乡村庭院3D预览平台</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background-color: #1e1e1e;
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        .app-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        /* 左侧工具栏 - 类似主流软件 */
+        .toolbar {
+            width: 60px;
+            background-color: #252526;
+            border-right: 1px solid #3e3e42;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 20px;
+            z-index: 10;
+        }
+        
+        .tool-button {
+            width: 40px;
+            height: 40px;
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #cccccc;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .tool-button:hover {
+            background: #3e3e42;
+            border-color: #007acc;
+        }
+        
+        .tool-button.active {
+            background: #007acc;
+            border-color: #007acc;
+            color: white;
+        }
+        
+        .tool-button i {
+            font-size: 18px;
+        }
+        
+        /* 左侧面板 - 类似Blender/Maya */
+        .left-panel {
+            width: 320px;
+            background-color: #252526;
+            border-right: 1px solid #3e3e42;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            padding: 16px;
+            background-color: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .panel-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #cccccc;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        
+        /* 主工作区 */
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #1e1e1e;
+            overflow: hidden;
+        }
+        
+        .viewport-header {
+            padding: 12px 16px;
+            background-color: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .viewport-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #cccccc;
+        }
+        
+        .viewport-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .viewport-controls button {
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #cccccc;
+            padding: 6px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .viewport-controls button:hover {
+            background: #3e3e42;
+        }
+        
+        .viewport {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #preview-container {
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* 属性面板 */
+        .property-group {
+            margin-bottom: 24px;
+        }
+        
+        .property-group-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #888;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .property-item {
+            margin-bottom: 12px;
+        }
+        
+        .property-label {
+            display: block;
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 6px;
+        }
+        
+        .property-input {
+            width: 100%;
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #e0e0e0;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        
+        .property-input:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+        
+        .property-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .property-row .property-item {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        
+        /* 按钮样式 */
+        .btn {
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #e0e0e0;
+            padding: 10px 16px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        
+        .btn:hover {
+            background: #3e3e42;
+        }
+        
+        .btn-primary {
+            background: #007acc;
+            border-color: #007acc;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0a85e0;
+            border-color: #0a85e0;
+        }
+        
+        .btn-success {
+            background: #388e3c;
+            border-color: #388e3c;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #43a047;
+            border-color: #43a047;
+        }
+        
+        /* 文件上传区域 */
+        .upload-area {
+            border: 2px dashed #3e3e42;
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .upload-area:hover {
+            border-color: #007acc;
+            background-color: rgba(0, 122, 204, 0.05);
+        }
+        
+        .upload-icon {
+            font-size: 32px;
+            color: #007acc;
+            margin-bottom: 12px;
+        }
+        
+        .upload-area h3 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #cccccc;
+        }
+        
+        .upload-area p {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 16px;
+        }
+        
+        /* 模型卡片 */
+        .model-cards {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .model-card {
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 6px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .model-card:hover {
+            background: #3e3e42;
+            border-color: #007acc;
+        }
+        
+        .model-card.active {
+            background: #007acc20;
+            border-color: #007acc;
+        }
+        
+        .model-card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        
+        .model-icon {
+            font-size: 24px;
+            color: #007acc;
+        }
+        
+        .model-card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #cccccc;
+        }
+        
+        .model-card-description {
+            font-size: 12px;
+            color: #888;
+        }
+        
+        /* 状态面板 */
+        .status-panel {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(37, 37, 38, 0.9);
+            border-radius: 6px;
+            padding: 12px 16px;
+            max-width: 300px;
+            border: 1px solid #3e3e42;
+        }
+        
+        .status-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #cccccc;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-info {
+            font-size: 12px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        
+        /* 加载遮罩 */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(30, 30, 30, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            display: none;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(0, 122, 204, 0.3);
+            border-top: 3px solid #007acc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 视图控制提示 */
+        .view-hints {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(37, 37, 38, 0.9);
+            border-radius: 6px;
+            padding: 12px 16px;
+            max-width: 280px;
+            border: 1px solid #3e3e42;
+        }
+        
+        .view-hints-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #cccccc;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .view-hints-list {
+            font-size: 11px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        
+        .view-hints-list li {
+            margin-bottom: 4px;
+        }
+        
+        /* 右键菜单 */
+        .context-menu {
+            position: absolute;
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            padding: 8px 0;
+            min-width: 180px;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .context-menu-item {
+            padding: 8px 16px;
+            font-size: 13px;
+            color: #cccccc;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .context-menu-item:hover {
+            background: #2d2d30;
+        }
+        
+        /* 通知 */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 6px;
+            padding: 16px;
+            max-width: 300px;
+            transform: translateX(400px);
+            transition: transform 0.3s;
+            z-index: 1000;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        .notification-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #cccccc;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .notification-message {
+            font-size: 13px;
+            color: #aaa;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .left-panel {
+                width: 280px;
+            }
+        }
+        
+        @media (max-height: 700px) {
+            .panel-content {
+                padding-bottom: 100px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- 左侧工具栏 -->
+        <div class="toolbar">
+            <div class="tool-button active" data-tool="file">
+                <i class="fas fa-file-upload"></i>
+            </div>
+            <div class="tool-button" data-tool="transform">
+                <i class="fas fa-arrows-alt"></i>
+            </div>
+            <div class="tool-button" data-tool="rotate">
+                <i class="fas fa-sync-alt"></i>
+            </div>
+            <div class="tool-button" data-tool="camera">
+                <i class="fas fa-video"></i>
+            </div>
+            <div class="tool-button" data-tool="light">
+                <i class="fas fa-lightbulb"></i>
+            </div>
+            <div class="tool-button" data-tool="settings">
+                <i class="fas fa-cog"></i>
+            </div>
+        </div>
+        
+        <!-- 左侧面板 -->
+        <div class="left-panel">
+            <div class="panel-header">
+                <h2>模型属性</h2>
+            </div>
+            
+            <div class="panel-content">
+                <!-- 文件上传 -->
+                <div class="property-group">
+                    <div class="property-group-title">文件</div>
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <h3>拖放或点击上传模型</h3>
+                        <p>支持 GLB, GLTF, OBJ, FBX 格式</p>
+                        <button class="btn btn-primary" id="selectFileBtn">
+                            <i class="fas fa-folder-open"></i> 选择文件
+                        </button>
+                        <input type="file" id="fileInput" class="file-input" accept=".glb,.gltf,.obj,.fbx" style="display: none;">
+                    </div>
+                </div>
+                
+                <!-- 默认模型 -->
+                <div class="property-group">
+                    <div class="property-group-title">默认模型</div>
+                    <div class="model-cards">
+                        <div class="model-card active" data-model="courtyard">
+                            <div class="model-card-header">
+                                <div class="model-icon">
+                                    <i class="fas fa-home"></i>
+                                </div>
+                                <div class="model-card-title">农家小院</div>
+                            </div>
+                            <div class="model-card-description">传统乡村庭院设计</div>
+                        </div>
+                        <div class="model-card" data-model="park">
+                            <div class="model-card-header">
+                                <div class="model-icon">
+                                    <i class="fas fa-tree"></i>
+                                </div>
+                                <div class="model-card-title">休闲公园</div>
+                            </div>
+                            <div class="model-card-description">乡村休闲公园设计</div>
+                        </div>
+                        <div class="model-card" data-model="modern">
+                            <div class="model-card-header">
+                                <div class="model-icon">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                                <div class="model-card-title">现代庭院</div>
+                            </div>
+                            <div class="model-card-description">现代风格庭院设计</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 变换属性 -->
+                <div class="property-group">
+                    <div class="property-group-title">变换</div>
+                    
+                    <div class="property-item">
+                        <div class="property-label">比例</div>
+                        <div class="property-row">
+                            <div class="property-item">
+                                <input type="number" id="scaleXInput" class="property-input" value="1.0" step="0.1" min="0.1" max="10">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">X</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="scaleYInput" class="property-input" value="1.0" step="0.1" min="0.1" max="10">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Y</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="scaleZInput" class="property-input" value="1.0" step="0.1" min="0.1" max="10">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Z</div>
+                            </div>
+                        </div>
+                        <button class="btn" id="applyScaleBtn" style="margin-top: 8px; width: 100%;">
+                            <i class="fas fa-check"></i> 应用比例
+                        </button>
+                    </div>
+                    
+                    <div class="property-item">
+                        <div class="property-label">旋转速度</div>
+                        <input type="number" id="rotateSpeedInput" class="property-input" value="0.5" step="0.1" min="0" max="5">
+                    </div>
+                </div>
+                
+                <!-- 相机属性 -->
+                <div class="property-group">
+                    <div class="property-group-title">相机</div>
+                    
+                    <div class="property-item">
+                        <div class="property-label">位置</div>
+                        <div class="property-row">
+                            <div class="property-item">
+                                <input type="number" id="cameraXInput" class="property-input" value="0" step="0.1">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">X</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="cameraYInput" class="property-input" value="0" step="0.1">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Y</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="cameraZInput" class="property-input" value="5" step="0.1">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Z</div>
+                            </div>
+                        </div>
+                        <button class="btn" id="applyCameraBtn" style="margin-top: 8px; width: 100%;">
+                            <i class="fas fa-crosshairs"></i> 应用视角
+                        </button>
+                    </div>
+                    
+                    <div class="property-item">
+                        <div class="property-label">目标点</div>
+                        <div class="property-row">
+                            <div class="property-item">
+                                <input type="number" id="targetXInput" class="property-input" value="0" step="0.5">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">X</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="targetYInput" class="property-input" value="0" step="0.5">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Y</div>
+                            </div>
+                            <div class="property-item">
+                                <input type="number" id="targetZInput" class="property-input" value="0" step="0.5">
+                                <div class="property-label" style="text-align: center; margin-top: 4px;">Z</div>
+                            </div>
+                        </div>
+                        <button class="btn" id="applyTargetBtn" style="margin-top: 8px; width: 100%;">
+                            <i class="fas fa-bullseye"></i> 应用目标
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 控制按钮 -->
+                <div class="property-group">
+                    <div class="property-group-title">控制</div>
+                    
+                    <div class="property-row">
+                        <button class="btn" id="rotateLeftBtn" style="flex: 1;">
+                            <i class="fas fa-undo"></i> 左转
+                        </button>
+                        <button class="btn" id="rotateRightBtn" style="flex: 1;">
+                            <i class="fas fa-redo"></i> 右转
+                        </button>
+                    </div>
+                    
+                    <div class="property-row">
+                        <button class="btn" id="autoRotateBtn" style="flex: 1;">
+                            <i class="fas fa-play"></i> 自动旋转
+                        </button>
+                        <button class="btn btn-primary" id="resetBtn" style="flex: 1;">
+                            <i class="fas fa-sync-alt"></i> 重置
+                        </button>
+                    </div>
+                    
+                    <button class="btn btn-success" id="exportViewBtn" style="width: 100%; margin-top: 8px;">
+                        <i class="fas fa-camera"></i> 保存视图快照
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主工作区 -->
+        <div class="main-area">
+            <div class="viewport-header">
+                <h2>3D视图</h2>
+                <div class="viewport-controls">
+                    <button id="frontViewBtn">
+                        <i class="fas fa-cube"></i> 前视图
+                    </button>
+                    <button id="topViewBtn">
+                        <i class="fas fa-cube"></i> 顶视图
+                    </button>
+                    <button id="perspectiveViewBtn">
+                        <i class="fas fa-cube"></i> 透视
+                    </button>
+                </div>
+            </div>
+            
+            <div class="viewport">
+                <div id="preview-container"></div>
+                
+                <!-- 加载遮罩 -->
+                <div class="loading-overlay" id="loadingOverlay">
+                    <div class="spinner"></div>
+                    <p>正在加载模型...</p>
+                </div>
+                
+                <!-- 状态面板 -->
+                <div class="status-panel">
+                    <div class="status-title">
+                        <i class="fas fa-info-circle"></i> 模型信息
+                    </div>
+                    <div class="status-info" id="modelInfo">
+                        <div>模型: 农家小院</div>
+                        <div>格式: 内置模型</div>
+                        <div>比例: 1.0, 1.0, 1.0</div>
+                        <div>状态: 已加载</div>
+                    </div>
+                </div>
+                
+                <!-- 视图控制提示 -->
+                <div class="view-hints">
+                    <div class="view-hints-title">
+                        <i class="fas fa-mouse-pointer"></i> 视图控制
+                    </div>
+                    <ul class="view-hints-list">
+                        <li><strong>左键拖拽</strong> - 旋转视图</li>
+                        <li><strong>中键拖拽</strong> - 平移视图</li>
+                        <li><strong>滚轮</strong> - 缩放视图</li>
+                        <li><strong>右键</strong> - 打开上下文菜单</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右键菜单 -->
+        <div class="context-menu" id="contextMenu">
+            <div class="context-menu-item" id="resetViewItem">
+                <i class="fas fa-sync-alt"></i> 重置视图
+            </div>
+            <div class="context-menu-item" id="centerModelItem">
+                <i class="fas fa-crosshairs"></i> 居中模型
+            </div>
+            <div class="context-menu-item" id="toggleGridItem">
+                <i class="fas fa-th"></i> 切换网格
+            </div>
+            <div class="context-menu-item" id="toggleAxesItem">
+                <i class="fas fa-arrows-alt"></i> 切换坐标轴
+            </div>
+        </div>
+        
+        <!-- 通知 -->
+        <div class="notification" id="notification">
+            <div class="notification-title">
+                <i class="fas fa-check-circle"></i> 操作成功
+            </div>
+            <div class="notification-message" id="notificationMessage">
+                模型已加载
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let scene, camera, renderer, controls;
+        let model = null;
+        let autoRotate = false;
+        let autoRotateSpeed = 0.1;
+        let currentModelType = 'courtyard';
+        let gridHelper, axesHelper;
+        
+        // 模型管理器
+        const modelManager = {
+            currentModel: null,
+            models: [],
+            
+            clearSceneModels: function() {
+                // 移除所有模型
+                this.models.forEach(model => {
+                    if (model && model.parent) {
+                        scene.remove(model);
+                    }
+                });
+                this.models = [];
+                this.currentModel = null;
+            },
+            
+            addModel: function(modelObj) {
+                this.models.push(modelObj);
+                this.currentModel = modelObj;
+                scene.add(modelObj);
+            },
+            
+            removeModel: function(modelObj) {
+                const index = this.models.indexOf(modelObj);
+                if (index > -1) {
+                    this.models.splice(index, 1);
+                    scene.remove(modelObj);
+                    
+                    if (modelObj === this.currentModel) {
+                        this.currentModel = this.models.length > 0 ? this.models[0] : null;
+                    }
+                }
+            }
+        };
+        
+        // 初始化Three.js场景
+        function initScene() {
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa0a0a0);
+            //  scene.fog = new THREE.Fog(0xa0a0a0, 10, 30);
+            
+            // 创建相机
+            const container = document.getElementById('preview-container');
+            camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 1000);
+            camera.position.set(0, 0, 5);
+            
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true ,logarithmicDepthBuffer: false});
+            renderer.setSize(container.offsetWidth, container.offsetHeight);
+            renderer.setPixelRatio( window.devicePixelRatio );
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+           
+            
+            // 添加轨道控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.screenSpacePanning = false;
+            // controls.minDistance = 1;
+            // controls.maxDistance = 50;
+            controls.maxPolarAngle = Math.PI;
+            
+            // 添加灯光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 15);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+            
+            // 添加网格辅助
+            gridHelper = new THREE.GridHelper(20, 20, 0x3e3e42, 0x252526);
+            scene.add(gridHelper);
+            
+            // 添加坐标轴辅助
+            axesHelper = new THREE.AxesHelper(5);
+            scene.add(axesHelper);
+            
+            // 加载默认模型
+            loadDefaultModel('courtyard');
+            
+            // 开始动画循环
+            animate();
+            
+            // 窗口大小变化时调整渲染器
+            window.addEventListener('resize', onWindowResize);
+            
+            // 初始化右键菜单
+            initContextMenu();
+        }
+        
+        // 窗口大小变化处理
+        function onWindowResize() {
+            const container = document.getElementById('preview-container');
+            camera.aspect = container.offsetWidth / container.offsetHeight;
+            camera.updateProjectionMatrix();
+            // renderer.setSize(container.offsetWidth, container.offsetHeight);
+        }
+        
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // 如果启用了自动旋转
+            if (autoRotate && modelManager.currentModel) {
+                modelManager.currentModel.rotation.y += 0.01 * autoRotateSpeed;
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // 加载默认模型
+        function loadDefaultModel(modelType) {
+            showLoading(true);
+            currentModelType = modelType;
+            
+            // 清除之前的模型
+            modelManager.clearSceneModels();
+            
+            // 创建新模型
+            createBuiltInModel(modelType);
+            
+            // 更新模型卡片状态
+            updateModelCards(modelType);
+            
+            showNotification(`已加载${getModelName(modelType)}模型`);
+        }
+        
+        // 获取模型名称
+        function getModelName(modelType) {
+            switch(modelType) {
+                case 'courtyard': return '农家小院';
+                case 'park': return '休闲公园';
+                case 'modern': return '现代庭院';
+                default: return '模型';
+            }
+        }
+        
+        // 创建内置模型
+        function createBuiltInModel(type) {
+            let newModel;
+            
+            if (type === 'courtyard') {
+                newModel = createTraditionalCourtyard();
+            } else if (type === 'park') {
+                newModel = createPark();
+            } else if (type === 'modern') {
+                newModel = createModernCourtyard();
+            }
+            
+            // 调整模型位置
+            const box = new THREE.Box3().setFromObject(newModel);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3()).length();
+            
+            newModel.position.sub(center);
+            newModel.position.y = 0;
+            
+            // 设置初始相机位置
+            camera.position.set(0, 0, 5);
+            controls.target.set(0, 0, 0);
+            
+            // 将模型添加到管理器
+            modelManager.addModel(newModel);
+            
+            // 更新模型信息
+            updateModelInfo(
+                getModelName(type),
+                '内置模型',
+                newModel.scale.x,
+                newModel.scale.y,
+                newModel.scale.z
+            );
+            
+            showLoading(false);
+        }
+        
+        // 创建传统农家小院
+        function createTraditionalCourtyard() {
+            const group = new THREE.Group();
+            
+            // 主屋
+            const houseGeometry = new THREE.BoxGeometry(3, 2, 4);
+            const houseMaterial = new THREE.MeshPhongMaterial({ color: 0x8d6e63 });
+            const house = new THREE.Mesh(houseGeometry, houseMaterial);
+            house.position.set(0, 0, 0);
+            group.add(house);
+            
+            // 屋顶
+            const roofGeometry = new THREE.ConeGeometry(2.5, 1, 4);
+            const roofMaterial = new THREE.MeshPhongMaterial({ color: 0x795548 });
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.set(0, 2.5, 0);
+            roof.rotation.y = Math.PI / 4;
+            group.add(roof);
+            
+            // 围墙
+            const wallGeometry = new THREE.BoxGeometry(8, 1.5, 8);
+            const wallMaterial = new THREE.MeshPhongMaterial({ color: 0xbcaaa4 });
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(0, 0.75, 0);
+            group.add(wall);
+            
+            // 庭院
+            const yardGeometry = new THREE.CircleGeometry(3, 32);
+            const yardMaterial = new THREE.MeshPhongMaterial({ color: 0x81c784 });
+            const yard = new THREE.Mesh(yardGeometry, yardMaterial);
+            yard.position.set(0, 0.01, 0);
+            yard.rotation.x = -Math.PI / 2;
+            group.add(yard);
+            
+            // 树木
+            for(let i = 0; i < 4; i++) {
+                const angle = (i / 4) * Math.PI * 2;
+                const radius = 4;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                
+                const treeGeometry = new THREE.ConeGeometry(0.5, 2, 8);
+                const treeMaterial = new THREE.MeshPhongMaterial({ color: 0x388e3c });
+                const tree = new THREE.Mesh(treeGeometry, treeMaterial);
+                tree.position.set(x, 1, z);
+                group.add(tree);
+                
+                const trunkGeometry = new THREE.CylinderGeometry(0.1, 0.1, 1);
+                const trunkMaterial = new THREE.MeshPhongMaterial({ color: 0x8d6e63 });
+                const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                trunk.position.set(x, 0.5, z);
+                group.add(trunk);
+            }
+            
+            return group;
+        }
+        
+        // 创建乡村休闲公园
+        function createPark() {
+            const group = new THREE.Group();
+            
+            // 中央水池
+            const poolGeometry = new THREE.CylinderGeometry(1.5, 1.5, 0.2, 32);
+            const poolMaterial = new THREE.MeshPhongMaterial({ color: 0x4fc3f7 });
+            const pool = new THREE.Mesh(poolGeometry, poolMaterial);
+            pool.position.set(0, 0.1, 0);
+            group.add(pool);
+            
+            // 草地
+            const grassGeometry = new THREE.CircleGeometry(4, 32);
+            const grassMaterial = new THREE.MeshPhongMaterial({ color: 0x66bb6a });
+            const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+            grass.position.set(0, 0.01, 0);
+            grass.rotation.x = -Math.PI / 2;
+            group.add(grass);
+            
+            // 长椅
+            const benchGeometry = new THREE.BoxGeometry(2, 0.5, 0.5);
+            const benchMaterial = new THREE.MeshPhongMaterial({ color: 0x8d6e63 });
+            const bench = new THREE.Mesh(benchGeometry, benchMaterial);
+            bench.position.set(2, 0.25, 2);
+            group.add(bench);
+            
+            // 树木
+            for(let i = 0; i < 6; i++) {
+                const angle = (i / 6) * Math.PI * 2;
+                const radius = 3;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                
+                const treeGeometry = new THREE.ConeGeometry(0.4, 1.5, 8);
+                const treeMaterial = new THREE.MeshPhongMaterial({ color: 0x388e3c });
+                const tree = new THREE.Mesh(treeGeometry, treeMaterial);
+                tree.position.set(x, 0.75, z);
+                group.add(tree);
+                
+                const trunkGeometry = new THREE.CylinderGeometry(0.1, 0.1, 1);
+                const trunkMaterial = new THREE.MeshPhongMaterial({ color: 0x5d4037 });
+                const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                trunk.position.set(x, 0.5, z);
+                group.add(trunk);
+            }
+            
+            // 步道
+            const pathGeometry = new THREE.RingGeometry(2, 2.5, 32);
+            const pathMaterial = new THREE.MeshPhongMaterial({ color: 0xbcaaa4, side: THREE.DoubleSide });
+            const path = new THREE.Mesh(pathGeometry, pathMaterial);
+            path.position.set(0, 0.02, 0);
+            path.rotation.x = -Math.PI / 2;
+            group.add(path);
+            
+            return group;
+        }
+        
+        // 创建现代庭院
+        function createModernCourtyard() {
+            const group = new THREE.Group();
+            
+            // 现代建筑
+            const buildingGeometry = new THREE.BoxGeometry(4, 3, 5);
+            const buildingMaterial = new THREE.MeshPhongMaterial({ color: 0x607d8b });
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            building.position.set(0, 1.5, 0);
+            group.add(building);
+            
+            // 玻璃幕墙
+            const glassGeometry = new THREE.BoxGeometry(3.8, 2.5, 0.1);
+            const glassMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x90caf9, 
+                transparent: true, 
+                opacity: 0.7 
+            });
+            const glass = new THREE.Mesh(glassGeometry, glassMaterial);
+            glass.position.set(0, 1.5, 2.6);
+            group.add(glass);
+            
+            // 木质平台
+            const deckGeometry = new THREE.BoxGeometry(6, 0.2, 6);
+            const deckMaterial = new THREE.MeshPhongMaterial({ color: 0x8d6e63 });
+            const deck = new THREE.Mesh(deckGeometry, deckMaterial);
+            deck.position.set(0, 0.1, 0);
+            group.add(deck);
+            
+            // 水池
+            const poolGeometry = new THREE.BoxGeometry(2, 0.3, 2);
+            const poolMaterial = new THREE.MeshPhongMaterial({ color: 0x4fc3f7 });
+            const pool = new THREE.Mesh(poolGeometry, poolMaterial);
+            pool.position.set(2, 0.15, 2);
+            group.add(pool);
+            
+            // 简约座椅
+            const seatGeometry = new THREE.BoxGeometry(1.5, 0.4, 0.4);
+            const seatMaterial = new THREE.MeshPhongMaterial({ color: 0x212121 });
+            const seat = new THREE.Mesh(seatGeometry, seatMaterial);
+            seat.position.set(-2, 0.2, 2);
+            group.add(seat);
+            
+            // 景观植物
+            for(let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2;
+                const radius = 3.5;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                
+                const plantGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+                const plantMaterial = new THREE.MeshPhongMaterial({ color: 0x388e3c });
+                const plant = new THREE.Mesh(plantGeometry, plantMaterial);
+                plant.position.set(x, 0.3, z);
+                group.add(plant);
+            }
+            
+            return group;
+        }
+        
+        // 加载上传的模型
+        function loadUploadedModel(file) {
+            showLoading(true);
+            
+            // 清除之前的模型
+            modelManager.clearSceneModels();
+            
+            const fileName = file.name;
+            const fileExtension = fileName.split('.').pop().toLowerCase();
+            const reader = new FileReader();
+            
+            reader.onload = function(event) {
+                const contents = event.target.result;
+                console.log(fileExtension);
+                // 根据文件扩展名选择加载器
+                if (fileExtension === 'glb' || fileExtension === 'gltf') {
+                    loadGLTFModel(contents, fileName);
+                } else if (fileExtension === 'obj') {
+                    loadOBJModel(contents, fileName);
+                } else if (fileExtension === 'fbx') {
+                    console.log(111);
+                    loadFBXModel(contents, fileName);
+                } else {
+                    showLoading(false);
+                    showNotification(`不支持的文件格式: .${fileExtension}`, 'error');
+                }
+            };
+            
+            // 读取文件
+            if (fileExtension === 'glb' || fileExtension === 'obj' || fileExtension === 'fbx') {
+                reader.readAsArrayBuffer(file);
+            } else if (fileExtension === 'gltf') {
+                reader.readAsText(file);
+            } else {
+                showLoading(false);
+                showNotification(`不支持的文件格式: .${fileExtension}`, 'error');
+            }
+        }
+        
+        // 加载GLTF/GLB模型
+        function loadGLTFModel(data, fileName) {
+    const loader = new THREE.GLTFLoader();
+    
+    // 创建Blob
+    const blob = new Blob([data]);
+    const url = URL.createObjectURL(blob);
+    
+    // 设置加载管理器（可选）
+    const manager = new THREE.LoadingManager();
+    manager.onProgress = function(url, itemsLoaded, itemsTotal) {
+        console.log(`加载资源: ${url} (${itemsLoaded}/${itemsTotal})`);
+    };
+    
+    const gltfLoader = new THREE.GLTFLoader(manager);
+    
+    gltfLoader.load(
+        url,
+        function(gltf) {
+            // 加载成功
+            const newModel = gltf.scene;
+            
+            if (!newModel || newModel.children.length === 0) {
+                showLoading(false);
+                URL.revokeObjectURL(url);
+                showNotification('模型加载为空，请检查文件格式', 'error');
+                return;
+            }
+            
+            // 检查模型是否可见
+            let totalMeshes = 0;
+            newModel.traverse(function(child) {
+                if (child.isMesh) {
+                    totalMeshes++;
+                    
+                    // 确保材质存在
+                    if (!child.material) {
+                        child.material = new THREE.MeshBasicMaterial({ 
+                            color: 0xff0000,
+                            wireframe: true 
+                        });
+                    }
+                }
+            });
+            
+            if (totalMeshes === 0) {
+                showNotification('警告: 模型不包含网格，可能加载异常', 'warning');
+            }
+            
+            // 调整模型
+            const box = new THREE.Box3().setFromObject(newModel);
+            const center = box.getCenter(new THREE.Vector3());
+            
+            if (box.isEmpty()) {
+                // 如果没有包围盒，手动设置位置
+                newModel.position.set(0, 0, 0);
+                console.warn('模型包围盒为空，使用默认位置');
+            } else {
+                newModel.position.sub(center);
+            }
+            newModel.position.y = 0;
+            
+            camera.position.set(0, 0, 5);
+            controls.target.set(0, 0, 0);
+            
+            modelManager.addModel(newModel);
+            
+            updateModelInfo(
+                fileName,
+                'GLTF',
+                newModel.scale.x,
+                newModel.scale.y,
+                newModel.scale.z
+            );
+            
+            document.querySelectorAll('.model-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            
+            showLoading(false);
+            showNotification(`已加载模型: ${fileName} (${totalMeshes}个网格)`);
+            
+            URL.revokeObjectURL(url);
+            
+            // 强制重新渲染
+            if (renderer) {
+                renderer.render(scene, camera);
+            }
+        },
+        function(xhr) {
+            // 加载进度
+            console.log((xhr.loaded / xhr.total * 100).toFixed(2) + '% 已加载');
+        },
+        function(error) {
+            console.error('加载GLTF模型时出错:', error);
+            showLoading(false);
+            showNotification(`加载失败: ${error.message}`, 'error');
+            URL.revokeObjectURL(url);
+            
+            // 尝试备用加载方法
+            attemptAlternativeLoad(data, fileName);
+        }
+    );
+}
+
+function attemptAlternativeLoad(data, fileName) {
+    console.log('尝试备用加载方法...');
+    
+    // 尝试作为纯JSON加载
+    try {
+        const text = new TextDecoder().decode(data);
+        const json = JSON.parse(text);
+        
+        // 创建简单的几何体作为占位符
+        const geometry = new THREE.BoxGeometry(2, 2, 2);
+        const material = new THREE.MeshBasicMaterial({ 
+            color: 0x00ff00,
+            wireframe: true 
+        });
+        const cube = new THREE.Mesh(geometry, material);
+        
+        modelManager.addModel(cube);
+        showLoading(false);
+        showNotification(`GLTF加载失败，已显示占位符`, 'warning');
+        
+    } catch (e) {
+        console.error('备用方法也失败:', e);
+        showNotification('无法解析GLTF文件', 'error');
+    }
+}
+        
+        // 加载OBJ模型
+        function loadOBJModel(data, fileName) {
+            const loader = new THREE.OBJLoader();
+            
+            try {
+                const content = new TextDecoder().decode(data);
+                const newModel = loader.parse(content);
+                
+                // 调整模型位置
+                const box = new THREE.Box3().setFromObject(newModel);
+                const center = box.getCenter(new THREE.Vector3());
+                const size = box.getSize(new THREE.Vector3()).length();
+                
+                newModel.position.sub(center);
+                newModel.position.y = 0;
+                
+                // 设置初始相机位置
+                camera.position.set(0, 0, 5);
+                controls.target.set(0, 0, 0);
+                
+                // 添加基础材质
+                newModel.traverse(function(child) {
+                    if (child.isMesh) {
+                        child.material = new THREE.MeshStandardMaterial({
+                            color: 0x8d6e63,
+                            roughness: 0.7,
+                            metalness: 0.2
+                        });
+                    }
+                });
+                
+                // 将模型添加到管理器
+                modelManager.addModel(newModel);
+                
+                // 更新模型信息
+                updateModelInfo(
+                    fileName,
+                    'OBJ',
+                    newModel.scale.x,
+                    newModel.scale.y,
+                    newModel.scale.z
+                );
+                
+                // 更新默认模型卡片状态
+                document.querySelectorAll('.model-card').forEach(card => {
+                    card.classList.remove('active');
+                });
+                
+                showLoading(false);
+                showNotification(`已加载模型: ${fileName}`);
+            } catch (error) {
+                console.error('加载模型时出错:', error);
+                showLoading(false);
+                showNotification(`加载失败: ${error.message}`, 'error');
+            }
+        }
+        
+        // 加载FBX模型
+     
+        function loadFBXModel(data, fileName) {
+    // 需要先确保已引入FBXLoader
+    // 示例: import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader'
+    const loader = new THREE.FBXLoader();
+    
+    try {
+        // FBXLoader可以直接解析二进制数据
+        const newModel = loader.parse(data, '');
+        
+        // 调整模型位置
+        const box = new THREE.Box3().setFromObject(newModel);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3()).length();
+        
+        newModel.position.sub(center);
+        newModel.position.y = 0;
+        
+        // 设置初始相机位置
+        camera.position.set(0, 0, 5);
+        controls.target.set(0, 0, 0);
+        
+        // 添加或替换材质
+        newModel.traverse(function(child) {
+            if (child.isMesh) {
+                // 保持原始材质或创建新材质
+                if (!child.material) {
+                    child.material = new THREE.MeshStandardMaterial({
+                        color: 0x8d6e63,
+                        roughness: 0.7,
+                        metalness: 0.2
+                    });
+                } else {
+                    // 如果已有材质，可以调整其属性
+                    child.material.roughness = 0.7;
+                    child.material.metalness = 0.2;
+                }
+            }
+        });
+        
+        // 将模型添加到管理器
+        modelManager.addModel(newModel);
+        
+        // 更新模型信息
+        updateModelInfo(
+            fileName,
+            'FBX',
+            newModel.scale.x,
+            newModel.scale.y,
+            newModel.scale.z
+        );
+        
+        // 更新默认模型卡片状态
+        document.querySelectorAll('.model-card').forEach(card => {
+            card.classList.remove('active');
+        });
+        
+        showLoading(false);
+        showNotification(`已加载模型: ${fileName}`);
+    } catch (error) {
+        console.error('加载FBX模型时出错:', error);
+        showLoading(false);
+        showNotification(`加载失败: ${error.message}`, 'error');
+    }
+}
+        
+        // 更新模型信息显示
+        function updateModelInfo(name, format, scaleX, scaleY, scaleZ) {
+            const infoDiv = document.getElementById('modelInfo');
+            infoDiv.innerHTML = `
+                <div>模型: ${name}</div>
+                <div>格式: ${format}</div>
+                <div>比例: ${scaleX.toFixed(2)}, ${scaleY.toFixed(2)}, ${scaleZ.toFixed(2)}</div>
+                <div>状态: 已加载</div>
+            `;
+        }
+        
+        // 更新默认模型卡片状态
+        function updateModelCards(activeModelType) {
+            document.querySelectorAll('.model-card').forEach(card => {
+                if (card.getAttribute('data-model') === activeModelType) {
+                    card.classList.add('active');
+                } else {
+                    card.classList.remove('active');
+                }
+            });
+        }
+        
+        // 应用模型比例
+        function applyModelScale() {
+            if (!modelManager.currentModel) return;
+            
+            const scaleX = parseFloat(document.getElementById('scaleXInput').value);
+            const scaleY = parseFloat(document.getElementById('scaleYInput').value);
+            const scaleZ = parseFloat(document.getElementById('scaleZInput').value);
+            
+            modelManager.currentModel.scale.set(scaleX, scaleY, scaleZ);
+            
+            // 更新模型信息
+            updateModelInfo(
+                getModelName(currentModelType),
+                '内置模型',
+                scaleX,
+                scaleY,
+                scaleZ
+            );
+            
+            showNotification('已应用比例设置');
+        }
+        
+        // 应用相机位置
+        function applyCameraPosition() {
+            const x = parseFloat(document.getElementById('cameraXInput').value);
+            const y = parseFloat(document.getElementById('cameraYInput').value);
+            const z = parseFloat(document.getElementById('cameraZInput').value);
+            
+            camera.position.set(x, y, z);
+            controls.update();
+            
+            showNotification('已应用相机位置');
+        }
+        
+        // 应用目标点
+        function applyTargetPosition() {
+            const x = parseFloat(document.getElementById('targetXInput').value);
+            const y = parseFloat(document.getElementById('targetYInput').value);
+            const z = parseFloat(document.getElementById('targetZInput').value);
+            
+            controls.target.set(x, y, z);
+            controls.update();
+            
+            showNotification('已应用目标点');
+        }
+        
+        // 重置视图
+        function resetView() {
+            controls.reset();
+            camera.position.set(0, 0, 5);
+            controls.target.set(0, 0, 0);
+            
+            if (modelManager.currentModel) {
+                modelManager.currentModel.rotation.set(0, 0, 0);
+            }
+            
+            // 重置输入值
+            document.getElementById('scaleXInput').value = '1.0';
+            document.getElementById('scaleYInput').value = '1.0';
+            document.getElementById('scaleZInput').value = '1.0';
+            document.getElementById('cameraXInput').value = '0';
+            document.getElementById('cameraYInput').value = '0';
+            document.getElementById('cameraZInput').value = '5';
+            document.getElementById('targetXInput').value = '0';
+            document.getElementById('targetYInput').value = '10';
+            document.getElementById('targetZInput').value = '0';
+            document.getElementById('rotateSpeedInput').value = '0.1';
+            
+            autoRotate = false;
+            document.getElementById('autoRotateBtn').innerHTML = '<i class="fas fa-play"></i> 自动旋转';
+            
+            // 应用比例
+            if (modelManager.currentModel) {
+                modelManager.currentModel.scale.set(1, 1, 1);
+                updateModelInfo(
+                    getModelName(currentModelType),
+                    '内置模型',
+                    1, 1, 1
+                );
+            }
+            
+            showNotification('已重置视图');
+        }
+        
+        // 旋转模型
+        function rotateModel(y) {
+            if (modelManager.currentModel) {
+                modelManager.currentModel.rotation.y += y;
+            }
+        }
+        
+        // 切换自动旋转
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+            const btn = document.getElementById('autoRotateBtn');
+            autoRotateSpeed = parseFloat(document.getElementById('rotateSpeedInput').value);
+            
+            if (autoRotate) {
+                btn.innerHTML = '<i class="fas fa-pause"></i> 停止旋转';
+            } else {
+                btn.innerHTML = '<i class="fas fa-play"></i> 自动旋转';
+            }
+            
+            showNotification(autoRotate ? '已启用自动旋转' : '已停止自动旋转');
+        }
+        
+        // 切换网格显示
+        function toggleGrid() {
+            gridHelper.visible = !gridHelper.visible;
+            showNotification(gridHelper.visible ? '网格已显示' : '网格已隐藏');
+        }
+        
+        // 切换坐标轴显示
+        function toggleAxes() {
+            axesHelper.visible = !axesHelper.visible;
+            showNotification(axesHelper.visible ? '坐标轴已显示' : '坐标轴已隐藏');
+        }
+        
+        // 居中模型
+        function centerModel() {
+            if (modelManager.currentModel) {
+                const box = new THREE.Box3().setFromObject(modelManager.currentModel);
+                const center = box.getCenter(new THREE.Vector3());
+                controls.target.copy(center);
+                controls.update();
+                showNotification('模型已居中');
+            }
+        }
+        
+        // 设置视图
+        function setView(type) {
+            switch(type) {
+                case 'front':
+                    camera.position.set(0, 0, 10);
+                    controls.target.set(0, 0, 0);
+                    break;
+                case 'top':
+                    camera.position.set(0, 10, 0);
+                    controls.target.set(0, 0, 0);
+                    camera.up.set(0, 0, -1);
+                    break;
+                case 'perspective':
+                    camera.position.set(0, 0, 5);
+                    controls.target.set(0, 0, 0);
+                    camera.up.set(0, 0, 0);
+                    break;
+            }
+            controls.update();
+            showNotification(`已切换到${type === 'front' ? '前' : type === 'top' ? '顶' : '透视'}视图`);
+        }
+        
+        // 保存视图快照
+        function exportView() {
+            const link = document.createElement('a');
+            link.download = 'view_snapshot.png';
+            link.href = renderer.domElement.toDataURL('image/png');
+            link.click();
+            showNotification('视图快照已保存');
+        }
+        
+        // 显示/隐藏加载遮罩
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+        
+        // 显示通知
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            const messageEl = document.getElementById('notificationMessage');
+            
+            // 设置通知类型样式
+            const titleIcon = notification.querySelector('.notification-title i');
+            if (type === 'error') {
+                notification.style.borderLeft = '4px solid #f44336';
+                titleIcon.className = 'fas fa-exclamation-circle';
+                notification.querySelector('.notification-title').innerHTML = '<i class="fas fa-exclamation-circle"></i> 操作失败';
+            } else {
+                notification.style.borderLeft = '4px solid #4caf50';
+                titleIcon.className = 'fas fa-check-circle';
+                notification.querySelector('.notification-title').innerHTML = '<i class="fas fa-check-circle"></i> 操作成功';
+            }
+            
+            messageEl.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // 初始化右键菜单
+        function initContextMenu() {
+            const viewport = document.querySelector('.viewport');
+            const contextMenu = document.getElementById('contextMenu');
+            
+            viewport.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                
+                contextMenu.style.display = 'block';
+                contextMenu.style.left = e.pageX + 'px';
+                contextMenu.style.top = e.pageY + 'px';
+            });
+            
+            document.addEventListener('click', function() {
+                contextMenu.style.display = 'none';
+            });
+            
+            // 右键菜单项事件
+            document.getElementById('resetViewItem').addEventListener('click', resetView);
+            document.getElementById('centerModelItem').addEventListener('click', centerModel);
+            document.getElementById('toggleGridItem').addEventListener('click', toggleGrid);
+            document.getElementById('toggleAxesItem').addEventListener('click', toggleAxes);
+        }
+        
+        // 初始化事件监听
+        function initEventListeners() {
+            // 文件上传区域点击事件
+            document.getElementById('uploadArea').addEventListener('click', function() {
+                document.getElementById('fileInput').click();
+            });
+            
+            // 选择文件按钮点击事件
+            document.getElementById('selectFileBtn').addEventListener('click', function(e) {
+                e.stopPropagation();
+                document.getElementById('fileInput').click();
+            });
+            
+            // 文件选择变化事件
+            document.getElementById('fileInput').addEventListener('change', function(e) {
+                if (e.target.files.length > 0) {
+                    const file = e.target.files[0];
+                    loadUploadedModel(file);
+                }
+            });
+            
+            // 拖放上传功能
+            const uploadArea = document.getElementById('uploadArea');
+            
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#007acc';
+                uploadArea.style.backgroundColor = 'rgba(0, 122, 204, 0.05)';
+            });
+            
+            uploadArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#3e3e42';
+                uploadArea.style.backgroundColor = '';
+            });
+            
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#3e3e42';
+                uploadArea.style.backgroundColor = '';
+                
+                if (e.dataTransfer.files.length > 0) {
+                    const file = e.dataTransfer.files[0];
+                    loadUploadedModel(file);
+                }
+            });
+            
+            // 默认模型卡片点击事件
+            document.querySelectorAll('.model-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const modelType = this.getAttribute('data-model');
+                    loadDefaultModel(modelType);
+                });
+            });
+            
+            // 工具栏按钮点击事件
+            document.querySelectorAll('.tool-button').forEach(button => {
+                button.addEventListener('click', function() {
+                    document.querySelectorAll('.tool-button').forEach(btn => {
+                        btn.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    
+                    // 这里可以添加工具栏功能
+                    const tool = this.getAttribute('data-tool');
+                    showNotification(`切换到${tool}工具`);
+                });
+            });
+            
+            // 控制按钮事件
+            document.getElementById('applyScaleBtn').addEventListener('click', applyModelScale);
+            document.getElementById('applyCameraBtn').addEventListener('click', applyCameraPosition);
+            document.getElementById('applyTargetBtn').addEventListener('click', applyTargetPosition);
+            document.getElementById('resetBtn').addEventListener('click', resetView);
+            document.getElementById('rotateLeftBtn').addEventListener('click', () => rotateModel(0.1));
+            document.getElementById('rotateRightBtn').addEventListener('click', () => rotateModel(-0.1));
+            document.getElementById('autoRotateBtn').addEventListener('click', toggleAutoRotate);
+            document.getElementById('exportViewBtn').addEventListener('click', exportView);
+            
+            // 视图按钮事件
+            document.getElementById('frontViewBtn').addEventListener('click', () => setView('front'));
+            document.getElementById('topViewBtn').addEventListener('click', () => setView('top'));
+            document.getElementById('perspectiveViewBtn').addEventListener('click', () => setView('perspective'));
+            
+            // 输入框变化事件
+            document.getElementById('rotateSpeedInput').addEventListener('change', function() {
+                autoRotateSpeed = parseFloat(this.value);
+            });
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initScene();
+            initEventListeners();
+        });
+    </script>
+</body>
+</html>
